@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+.pytest_cache/
+.vscode/
+.claude/
+
+# index files created while running shardx
+/data/
