@@ -51,3 +51,41 @@ letters. Positions are needed for phrase search later.
 - No stemming, so `search` does not match `searching`.
 
 **Later:** Add stemming as an optional step.
+
+## 3. Inverted index
+
+**Problem:** Store which documents contain each term, and keep it correct when
+documents change.
+
+**Options:** Store postings as sorted lists or as dictionaries. When deleting,
+scan the whole index, mark documents as deleted, or remember each document's
+terms.
+
+**Choice:**
+
+- `postings` is `term -> {doc_id: [positions]}`.
+- Term frequency is the length of the positions list and document frequency is
+  the number of documents under the term. They are not stored separately, so
+  they can't become wrong.
+- `doc_terms` remembers the terms of each document, so a delete only touches
+  those terms.
+- An update is a delete followed by an insert.
+- `add` fails if the ID exists. `update` adds the document if it doesn't.
+
+**Complexity** (T = tokens in the document, U = unique terms in it):
+
+| Operation | Time |
+|---|---|
+| Add | O(T), plus analyzing the text |
+| Look up a term | O(1) on average |
+| Go through postings | O(number of documents with the term) |
+| Delete | O(U) |
+| Update | O(U of the old version + T of the new one) |
+
+Space is O(total tokens), because every position is stored.
+
+**Trade-offs:** `doc_terms` uses extra memory. Dictionaries use more memory than
+sorted lists, but make lookups and deletes simple. Everything is in memory, and
+the index is not safe to change from several threads at once.
+
+**Later:** Use sorted, compressed postings if memory becomes a problem.

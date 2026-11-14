@@ -8,8 +8,8 @@ written by hand instead of using a search library.
 
 ## Status
 
-The document model and text analyzer are done. There is no search yet, next up
-is the inverted index.
+The document model, text analyzer and in-memory inverted index are done. Next up
+is the query parser and search.
 
 The full plan is in the [roadmap](ShardX_From_Scratch_Build_Roadmap.md), and
 notes on why things are done a certain way are in
