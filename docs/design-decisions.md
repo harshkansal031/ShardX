@@ -89,3 +89,32 @@ sorted lists, but make lookups and deletes simple. Everything is in memory, and
 the index is not safe to change from several threads at once.
 
 **Later:** Use sorted, compressed postings if memory becomes a problem.
+
+## 4. Query syntax
+
+**Problem:** Turn what the user types into something that can run on the index.
+
+**Options:** Evaluate the query while reading it, or build a tree first and run
+it separately.
+
+**Choice:** A recursive descent parser builds a tree of `Term`, `Phrase`,
+`Prefix`, `And`, `Or` and `Not` nodes. The executor walks the tree and works with
+sets of document ids.
+
+- Brackets go first, then `NOT`, `AND` and `OR`. Operators must be uppercase.
+- Words next to each other mean OR and are treated as one group, so
+  `search engine NOT java` means `(search OR engine) AND NOT java`.
+- A group after a `NOT` is joined with AND, so `a NOT b c` means
+  `a AND NOT b AND c`.
+- A word that the analyzer splits, like `well-known`, becomes a phrase.
+- Words that are only stop words or punctuation are ignored.
+- An empty query gives no results. A broken query raises `QueryError`.
+- Brackets can be nested 50 deep, so a bad query can't cause a recursion error.
+
+**Why:** With a tree, the parser and executor can be tested separately.
+
+**Trade-offs:** A prefix search checks every term in the index, which is slow
+with a large vocabulary. Sets are simple but use more memory than walking through
+sorted lists.
+
+**Later:** Keep the terms sorted for faster prefix search. Add fuzzy search.
