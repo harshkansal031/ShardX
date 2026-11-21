@@ -150,3 +150,36 @@ score.
 of the query matched.
 
 **Later:** Boost phrases or specific fields.
+
+## 6. Storage
+
+**Problem:** Keep the index after a restart, without breaking it if the program
+crashes while saving.
+
+**Options:** Overwrite the files directly, or write new files and switch to them.
+Use JSON or a binary format. Save the postings or rebuild them from the text.
+
+**Choice:** Every save writes a complete new `snapshot-N` folder as JSON. Then
+`meta.json` is replaced in one step to point to it, and old snapshots are deleted.
+The layout is described in `storage/index_store.py`.
+
+- A crash before `meta.json` is replaced leaves the old index in use.
+- Each file has a SHA-256 checksum, so damaged files are noticed when loading.
+- `meta.json` has a format version. Other versions are rejected, there is no
+  conversion yet.
+- Postings are saved, so loading doesn't have to analyze the text again.
+
+**Why:** Replacing one small file is the only step that has to be atomic. JSON is
+easy to read and debug.
+
+**Trade-offs:**
+
+- Every save writes the whole index, even for a small change.
+- Changes since the last save are lost in a crash.
+- Saving needs extra memory, because each file is built in memory first.
+- Folders are not synced to disk, so a power cut (not just a program crash) could
+  still lose the latest save.
+- Only one process should use an index folder at a time.
+
+**Later:** Add a write-ahead log so changes survive without a full save. Try a
+binary format if size or speed becomes a problem.
