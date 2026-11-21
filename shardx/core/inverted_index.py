@@ -62,6 +62,14 @@ class InvertedIndex:
     def document_frequency(self, term):
         return len(self.get_postings(term))
 
+    def docs_with_prefix(self, prefix):
+        """Return ids of documents with a term that starts with prefix."""
+        result = set()
+        for term, docs in self.postings.items():
+            if term.startswith(prefix):
+                result.update(docs)
+        return result
+
     def stats(self):
         doc_count = len(self.doc_lengths)
         average = self.total_tokens / doc_count if doc_count else 0

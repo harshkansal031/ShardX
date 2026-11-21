@@ -8,7 +8,7 @@ def execute(node, index):
     if isinstance(node, Phrase):
         return match_phrase(node, index)
     if isinstance(node, Prefix):
-        return match_prefix(node, index)
+        return index.docs_with_prefix(node.prefix)
     if isinstance(node, And):
         return match_and(node, index)
     if isinstance(node, Or):
@@ -33,14 +33,6 @@ def match_and(node, index):
         result = set(index.doc_lengths)
     for part in exclude:
         result -= execute(part, index)
-    return result
-
-
-def match_prefix(node, index):
-    result = set()
-    for term in index.postings:
-        if term.startswith(node.prefix):
-            result.update(index.get_postings(term))
     return result
 
 

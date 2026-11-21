@@ -118,3 +118,35 @@ with a large vocabulary. Sets are simple but use more memory than walking throug
 sorted lists.
 
 **Later:** Keep the terms sorted for faster prefix search. Add fuzzy search.
+
+## 5. Ranking
+
+**Problem:** Put the most relevant documents first.
+
+**Options:** TF-IDF or BM25. Sort all the matches or only keep the best k.
+
+**Choice:** BM25 with `k1 = 1.2` and `b = 0.75`:
+
+```
+idf   = ln(1 + (N - df + 0.5) / (df + 0.5))
+score = idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * length / average_length))
+```
+
+A document's score is the sum over the query terms.
+
+- The top k come from a heap, which takes O(n log k) instead of O(n log n).
+- Equal scores are sorted by document id, compared as text (so 10 is before 2).
+- Terms under a `NOT` don't add to the score.
+- A phrase is scored using its separate words.
+- A prefix adds a fixed 1.0.
+- Repeating a word in the query changes nothing.
+
+**Why:** BM25 limits the effect of repeating a word and takes document length
+into account. The `1 +` in the idf stops common terms from getting a negative
+score.
+
+**Trade-offs:** In `a OR (b AND c)`, a document with `a` and `b` gets points for
+`b` even though that part didn't match. This is simpler than tracking which part
+of the query matched.
+
+**Later:** Boost phrases or specific fields.

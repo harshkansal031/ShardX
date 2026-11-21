@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass, field
 
 
@@ -16,3 +17,10 @@ class Document:
             raise TypeError("text must be a string")
         if not isinstance(self.metadata, dict):
             raise TypeError("metadata must be a dict")
+
+        # documents get saved to disk and sent between shards as JSON, so
+        # find problems here. This also gives us our own copy of metadata.
+        metadata = json.dumps(self.metadata, allow_nan=False, ensure_ascii=False)
+        for value in (self.doc_id, self.text, metadata):
+            value.encode("utf-8")  # raises an error for broken unicode
+        self.metadata = json.loads(metadata)

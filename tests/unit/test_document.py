@@ -27,6 +27,25 @@ def test_empty_id(doc_id):
         Document(doc_id, "text")
 
 
+def test_metadata_is_copied():
+    metadata = {"tags": ["a"]}
+    doc = Document("1", "x", metadata)
+    metadata["tags"].append("b")
+    assert doc.metadata == {"tags": ["a"]}
+
+
+def test_metadata_must_be_json():
+    with pytest.raises(TypeError):
+        Document("1", "x", {"tags": {"a", "b"}})
+    with pytest.raises(ValueError):
+        Document("1", "x", {"price": float("nan")})
+
+
+def test_broken_unicode():
+    with pytest.raises(ValueError):
+        Document("1", "bad \ud800 text")
+
+
 def test_wrong_types():
     with pytest.raises(TypeError):
         Document(1, "text")
