@@ -183,3 +183,27 @@ easy to read and debug.
 
 **Later:** Add a write-ahead log so changes survive without a full save. Try a
 binary format if size or speed becomes a problem.
+
+## 7. Sharding
+
+**Problem:** Split the documents over several indexes and always know which one
+has a document.
+
+**Options:** Hash of the id modulo the number of shards, consistent hashing, or a
+table with the location of every document.
+
+**Choice:** `sha256(doc_id) % shard_count`, using the first 8 bytes of the hash.
+
+- Each shard has its own index and its own folder.
+- Indexing an id that already exists replaces the document.
+- A shard refuses documents that belong to another shard.
+- `shard.json` stores the shard id and shard count. Opening a folder with other
+  values is an error.
+
+**Why:** It needs no lookup table and spreads documents evenly. Python's `hash()`
+can't be used because it changes on every run.
+
+**Trade-offs:** Changing the number of shards means indexing everything again,
+since almost every document would move.
+
+**Later:** Consistent hashing, so fewer documents move.

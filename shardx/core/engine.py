@@ -15,6 +15,13 @@ class SearchEngine:
         self.bm25 = BM25(k1, b)
         self.documents = {}
 
+    def settings(self):
+        return {
+            "stop_words": sorted(self.index.analyzer.stop_words),
+            "k1": self.bm25.k1,
+            "b": self.bm25.b,
+        }
+
     def add(self, doc):
         doc = Document(doc.doc_id, doc.text, doc.metadata)  # our own copy
         self.index.add(doc)

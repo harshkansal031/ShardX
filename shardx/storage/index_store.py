@@ -37,11 +37,7 @@ class IndexStore:
 
     def save(self, engine):
         files = {
-            "settings.json": {
-                "stop_words": sorted(engine.index.analyzer.stop_words),
-                "k1": engine.bm25.k1,
-                "b": engine.bm25.b,
-            },
+            "settings.json": engine.settings(),
             "documents.json": [
                 [doc.doc_id, doc.text, doc.metadata]
                 for doc in engine.documents.values()
