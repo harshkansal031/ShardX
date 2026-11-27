@@ -207,3 +207,43 @@ can't be used because it changes on every run.
 since almost every document would move.
 
 **Later:** Consistent hashing, so fewer documents move.
+
+## 8. Distributed search
+
+**Problem:** Search all shards and get the same ranking as one big index.
+
+**Options:** Let every shard score with its own numbers, keep a shared copy of
+the global numbers, or collect them for every query.
+
+**Choice:** Each search has two rounds:
+
+1. Every shard returns its document count, token count and how many of its
+   documents have each query term. The coordinator adds them up.
+2. Every shard searches with those totals and returns its best k. The coordinator
+   merges them into the final k.
+
+Both rounds call the shards at the same time using `asyncio`.
+
+- If a shard fails or times out, the others are still used and the response lists
+  the failed shards. `allow_partial=False` makes it an error instead.
+- If all shards fail, it is always an error.
+- Shards run as separate processes and talk over HTTP (FastAPI and httpx).
+- A shard handles one request at a time, because the index is not thread safe.
+
+**Why:** A term can be rare on one shard and common on another, so scores that
+use local numbers can't be compared. The best k of each shard are enough, because
+a document that isn't in the top k of its own shard can't be in the overall top k.
+
+**Trade-offs:**
+
+- Two rounds means more waiting. The timeout is per round, so a search can take
+  up to twice as long.
+- If documents change between the rounds, that search uses slightly old numbers.
+- When a shard is down its documents are not counted, so scores change a little.
+- If a write times out, it may still have happened. Trying again is safe.
+- Changes are lost if a shard crashes before `save`.
+- Saving blocks the shard, so searches can time out during a big save.
+- There is no login, so shards only listen on this computer.
+
+**Later:** Cache the global numbers to skip the first round. Add replicas and a
+write-ahead log.
