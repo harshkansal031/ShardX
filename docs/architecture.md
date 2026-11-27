@@ -17,6 +17,7 @@ query    -> QueryParser -> executor -> BM25 -> top k
 | `core/scorer.py` | BM25 and top k |
 | `core/engine.py` | Combines the parts above |
 | `storage/index_store.py` | Saves and loads an engine |
+| `storage/wal.py` | Logs changes so they survive a crash |
 
 ## Many shards
 

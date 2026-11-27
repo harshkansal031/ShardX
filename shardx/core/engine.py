@@ -14,6 +14,9 @@ class SearchEngine:
         self.index = InvertedIndex(Analyzer(stop_words))
         self.bm25 = BM25(k1, b)
         self.documents = {}
+        # the last change that was applied, used by the write-ahead log
+        self.last_seq = 0
+        self.last_term = 0
 
     def settings(self):
         return {

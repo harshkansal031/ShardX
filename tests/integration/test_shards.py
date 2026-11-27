@@ -10,6 +10,11 @@ def open_shards(path):
     return [Shard(i, 3, path / f"shard-{i}") for i in range(3)]
 
 
+def close(shards):
+    for shard in shards:
+        shard.close()
+
+
 @pytest.fixture
 def shards(tmp_path):
     shards = open_shards(tmp_path)
@@ -17,7 +22,8 @@ def shards(tmp_path):
     for i in range(60):
         doc = Document(f"doc-{i}", f"number{i} shared text")
         shards[router.route(doc.doc_id)].index_document(doc)
-    return shards
+    yield shards
+    close(shards)
 
 
 def test_each_document_is_on_one_shard(shards):
@@ -50,25 +56,17 @@ def test_local_search(shards):
         assert found == set(shard.engine.documents)
 
 
-def test_shards_save_independently(shards, tmp_path):
-    counts = [s.get_stats()["doc_count"] for s in shards]
-    shards[0].save()
-    shards[2].save()
-    reopened = [s.get_stats()["doc_count"] for s in open_shards(tmp_path)]
-    assert reopened == [counts[0], 0, counts[2]]
-
-
-def test_load_goes_back_to_saved_version(shards):
-    shard = shards[0]
-    shard.save()
-    before = shard.get_stats()
-    for doc_id in list(shard.engine.documents):
-        assert shard.delete_document(doc_id)
-    shard.load()
-    assert shard.get_stats() == before
+def test_shards_can_be_reopened(shards, tmp_path):
+    stats = [s.get_stats() for s in shards]
+    shards[0].save()  # the others only have their log
+    close(shards)
+    reopened = open_shards(tmp_path)
+    assert [s.get_stats() for s in reopened] == stats
+    close(reopened)
 
 
 def test_wrong_id_or_count_is_rejected(shards, tmp_path):
+    close(shards)
     with pytest.raises(StorageError):
         Shard(0, 4, tmp_path / "shard-0")
     with pytest.raises(StorageError):
@@ -78,9 +76,9 @@ def test_wrong_id_or_count_is_rejected(shards, tmp_path):
 
 
 def test_changed_settings_are_rejected(tmp_path):
-    Shard(0, 1, tmp_path, stop_words=["The"])
-    Shard(0, 1, tmp_path, stop_words=["the"])
-    Shard(0, 1, tmp_path)
+    Shard(0, 1, tmp_path, stop_words=["The"]).close()
+    Shard(0, 1, tmp_path, stop_words=["the"]).close()
+    Shard(0, 1, tmp_path).close()
     with pytest.raises(StorageError):
         Shard(0, 1, tmp_path, stop_words=["a"])
 

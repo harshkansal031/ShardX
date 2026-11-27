@@ -35,9 +35,11 @@ def test_cluster_with_real_processes(tmp_path):
             await coordinator.clients[0].query_stats("(broken")
 
         await coordinator.save()
-        lost = next(f"new-{i}" for i in range(100)
+        new_id = next(f"new-{i}" for i in range(100)
                     if coordinator.router.route(f"new-{i}") == 1)
-        await coordinator.index_document(Document(lost, "not saved"))
+        new_doc = Document(new_id, "not in snapshot")
+        await coordinator.index_document(new_doc)
+        engine.add(new_doc)
 
         # stop one shard
         cluster.kill_shard(1)
@@ -45,15 +47,15 @@ def test_cluster_with_real_processes(tmp_path):
         assert list(response.failed_shards) == [1]
         assert 0 < len(response.results) < 40
         with pytest.raises(ShardError):
-            await coordinator.index_document(Document(lost, "text"))
+            await coordinator.index_document(Document(new_id, "text"))
 
-        # start it again, everything that was saved should be back
+        # start it again, everything should be back, also what came after save
         cluster.start_shard(1)
         cluster.wait_for_shard(1)
         response = await coordinator.search("shared", k=100)
         assert not response.partial
         assert response.results == engine.search("shared", k=100)
-        assert await coordinator.get_document(lost) is None
+        assert await coordinator.get_document(new_id) == new_doc
         await coordinator.close()
 
     with LocalCluster(tmp_path) as cluster:

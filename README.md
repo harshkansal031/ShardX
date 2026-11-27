@@ -13,9 +13,9 @@ Working so far:
 - Boolean, phrase and prefix queries, ranked with BM25
 - Saving and loading the index
 - Splitting documents over several shard processes and searching all of them
+- Recovering from a crash with a write-ahead log
 
-Not done yet: replicas, a write-ahead log, caching, the public API and
-benchmarks. Changes that were not saved are lost if a shard crashes.
+Not done yet: replicas, caching, the public API and benchmarks.
 
 The full plan is in the [roadmap](ShardX_From_Scratch_Build_Roadmap.md), and
 notes on why things are done a certain way are in

@@ -175,14 +175,13 @@ easy to read and debug.
 **Trade-offs:**
 
 - Every save writes the whole index, even for a small change.
-- Changes since the last save are lost in a crash.
+- Changes since the last save are lost in a crash (solved in 9).
 - Saving needs extra memory, because each file is built in memory first.
 - Folders are not synced to disk, so a power cut (not just a program crash) could
   still lose the latest save.
 - Only one process should use an index folder at a time.
 
-**Later:** Add a write-ahead log so changes survive without a full save. Try a
-binary format if size or speed becomes a problem.
+**Later:** Try a binary format if size or speed becomes a problem.
 
 ## 7. Sharding
 
@@ -241,9 +240,38 @@ a document that isn't in the top k of its own shard can't be in the overall top 
 - If documents change between the rounds, that search uses slightly old numbers.
 - When a shard is down its documents are not counted, so scores change a little.
 - If a write times out, it may still have happened. Trying again is safe.
-- Changes are lost if a shard crashes before `save`.
 - Saving blocks the shard, so searches can time out during a big save.
 - There is no login, so shards only listen on this computer.
 
-**Later:** Cache the global numbers to skip the first round. Add replicas and a
-write-ahead log.
+**Later:** Cache the global numbers to skip the first round. Add replicas.
+
+## 9. Write-ahead log
+
+**Problem:** Don't lose changes made after the last snapshot.
+
+**Options:** Save a snapshot after every change, write changes to a log now and
+then, or write every change to a log before confirming it.
+
+**Choice:** Every change is added to `wal.log` and synced to disk before it is
+applied to the index and confirmed. Each line has a CRC32 checksum and a JSON
+record with a sequence number. Sequence numbers go up by one.
+
+When starting, a shard loads the snapshot, which knows the last sequence number
+in it, and repeats the newer changes from the log. A snapshot is saved every
+10,000 changes, and then the log is cleared.
+
+- A last line without a line break is a write that didn't finish. It was never
+  confirmed, so it is removed.
+- Any other damaged line or a missing number is an error. It is better to stop
+  than to silently lose data.
+- If writing fails, the log is cut back to how it was and nothing is applied.
+- A lock file stops two processes from using the same folder.
+
+**Why:** Adding a line to a file is much cheaper than saving everything. If the
+program crashes between saving and clearing the log, the sequence numbers show
+which changes can be skipped.
+
+**Trade-offs:** Waiting for the disk on every change is slow. Adding many
+documents at once helps, because they share one sync.
+
+**Later:** Save snapshots in the background so they don't block the shard.

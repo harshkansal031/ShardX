@@ -63,7 +63,10 @@ def fill(coordinator, count=200):
 
 @pytest.fixture
 def shards(tmp_path):
-    return [Shard(i, 3, tmp_path / str(i)) for i in range(3)]
+    shards = [Shard(i, 3, tmp_path / str(i)) for i in range(3)]
+    yield shards
+    for shard in shards:
+        shard.close()
 
 
 @pytest.fixture
