@@ -4,7 +4,7 @@ import pytest
 
 from shardx.core.document import Document
 from shardx.core.engine import SearchEngine
-from shardx.distributed.client import HttpShardClient, ShardError
+from shardx.distributed.client import ShardError
 from shardx.distributed.coordinator import Coordinator
 from shardx.distributed.local_cluster import LocalCluster
 
@@ -18,7 +18,7 @@ def test_cluster_with_real_processes(tmp_path):
 
     async def run(cluster):
         coordinator = Coordinator(
-            [HttpShardClient(url) for url in cluster.urls], timeout=10)
+            cluster.make_clients(), timeout=10)
         await asyncio.gather(*[coordinator.index_document(d) for d in docs])
         assert await coordinator.check_health() == {0: "up", 1: "up", 2: "up"}
 

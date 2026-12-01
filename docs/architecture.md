@@ -21,16 +21,19 @@ query    -> QueryParser -> executor -> BM25 -> top k
 
 ## Many shards
 
+Every primary and replica is a process with its own folder.
+
 ```
-                      +-> shard 0 -> its own folder
-client -> Coordinator +-> shard 1 -> its own folder
-                      +-> shard 2 -> its own folder
+                      +-> shard 0 primary -> shard 0 replica
+client -> Coordinator +-> shard 1 primary -> shard 1 replica
+                      +-> shard 2 primary -> shard 2 replica
 ```
 
 | File | What it does |
 |---|---|
 | `distributed/router.py` | Decides which shard owns a document |
 | `distributed/shard.py` | An engine with its own storage |
+| `distributed/replication.py` | Makes a shard a primary or replica and copies changes |
 | `distributed/shard_server.py` | Runs a shard as an HTTP process |
 | `distributed/client.py` | Calls a shard, in this process or over HTTP |
 | `distributed/coordinator.py` | Sends requests to shards and combines answers |
@@ -39,9 +42,10 @@ client -> Coordinator +-> shard 1 -> its own folder
 | `distributed/local_cluster.py` | Starts shards for the example and tests |
 
 **Adding a document:** the coordinator hashes the id and sends the document to the
-shard that owns it.
+primary of the shard that owns it. The primary writes it to its log, sends it to
+the replica and answers when the replica has it on disk too.
 
 **Searching:** the coordinator collects numbers for scoring from all shards, then
-searches all shards and merges the results.
+searches all shards and merges the results. If a primary doesn't answer, its replica is used.
 
 The reasons for these choices are in [design-decisions.md](design-decisions.md).

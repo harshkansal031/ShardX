@@ -113,7 +113,7 @@ class Coordinator:
     # Trying again is safe, doing them twice has the same result.
 
     async def index_document(self, doc):
-        await self.call(self.router.route(doc.doc_id), "index_document", doc)
+        await self.call(self.router.route(doc.doc_id), "index_documents", [doc])
 
     async def delete_document(self, doc_id):
         return await self.call(

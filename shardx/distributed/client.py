@@ -1,3 +1,7 @@
+import asyncio
+import time
+from dataclasses import asdict
+
 import httpx
 
 from shardx.core.document import Document
@@ -16,8 +20,8 @@ class LocalShardClient:
     def __init__(self, shard):
         self.shard = shard
 
-    async def index_document(self, doc):
-        self.shard.index_document(doc)
+    async def index_documents(self, docs):
+        self.shard.index_documents(docs)
 
     async def delete_document(self, doc_id):
         return self.shard.delete_document(doc_id)
@@ -64,9 +68,9 @@ class HttpShardClient:
                 f"{self.url} answered {response.status_code}: {response.text}")
         return response.json()
 
-    async def index_document(self, doc):
-        await self.request("PUT", "/document", json={
-            "doc_id": doc.doc_id, "text": doc.text, "metadata": doc.metadata})
+    async def index_documents(self, docs):
+        await self.request("PUT", "/documents", json={
+            "documents": [asdict(doc) for doc in docs]})
 
     # the id is a parameter and not part of the path because it can have a /
     async def delete_document(self, doc_id):
@@ -95,5 +99,97 @@ class HttpShardClient:
     async def health(self):
         return await self.request("GET", "/health")
 
+    # these are used for replication
+
+    async def status(self):
+        return await self.request("GET", "/status")
+
+    async def replicate(self, term, records, synced):
+        data = await self.request("POST", "/replicate", json={
+            "term": term, "records": records, "synced": synced})
+        return data["last_seq"]
+
+    async def install(self, term, data):
+        data = await self.request(
+            "POST", "/install", json={"term": term, "data": data})
+        return data["last_seq"]
+
     async def close(self):
         await self.http.aclose()
+
+
+class ReplicatedClient:
+    """Talks to a shard that has a replica.
+
+    Changes always go to the primary. Reading uses the replica if the primary
+    doesn't answer.
+    """
+
+    def __init__(self, primary, replica, timeout=0.9, retry_after=5.0):
+        # the timeout has to be less than half of the coordinator's timeout,
+        # so there is time to try both
+        self.primary = primary
+        self.replica = replica
+        self.timeout = timeout
+        self.retry_after = retry_after
+        self.primary_failed_at = None
+
+    @property
+    def url(self):
+        return self.primary.url
+
+    def switch(self):
+        """Use after the replica was promoted."""
+        self.primary, self.replica = self.replica, self.primary
+        self.primary_failed_at = None
+
+    async def read(self, method, *args):
+        clients = [self.primary, self.replica]
+        # don't wait for a primary that failed a moment ago
+        if (self.primary_failed_at is not None and
+                time.monotonic() - self.primary_failed_at < self.retry_after):
+            clients.reverse()
+
+        errors = []
+        for client in clients:
+            try:
+                answer = await asyncio.wait_for(
+                    getattr(client, method)(*args), self.timeout)
+            except (ShardError, asyncio.TimeoutError) as error:
+                errors.append(repr(error))
+                if client is self.primary:
+                    self.primary_failed_at = time.monotonic()
+            else:
+                if client is self.primary:
+                    self.primary_failed_at = None
+                return answer
+        raise ShardError(f"both copies failed: {errors}")
+
+    async def get_document(self, doc_id):
+        return await self.read("get_document", doc_id)
+
+    async def query_stats(self, query):
+        return await self.read("query_stats", query)
+
+    async def search(self, query, k, stats):
+        return await self.read("search", query, k, stats)
+
+    async def get_stats(self):
+        return await self.read("get_stats")
+
+    async def health(self):
+        return await self.read("health")
+
+    async def index_documents(self, docs):
+        await self.primary.index_documents(docs)
+
+    async def delete_document(self, doc_id):
+        return await self.primary.delete_document(doc_id)
+
+    async def save(self):
+        await self.primary.save()
+        await self.replica.save()
+
+    async def close(self):
+        await self.primary.close()
+        await self.replica.close()

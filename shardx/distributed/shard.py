@@ -94,10 +94,9 @@ class Shard:
 
     def write(self, changes):
         """Log and apply changes, and return them as numbered records."""
-        records = []
-        for i, change in enumerate(changes, start=1):
-            records.append({
-                "seq": self.engine.last_seq + i, "term": self.term, **change})
+        first = self.engine.last_seq + 1
+        records = [{"seq": first + i, "term": self.term, **change}
+                   for i, change in enumerate(changes)]
         self.write_records(records)
         return records
 
@@ -119,6 +118,30 @@ class Shard:
             raise StorageError(f"unknown change in the log: {record['op']}")
         self.engine.last_seq = record["seq"]
         self.engine.last_term = record["term"]
+
+    def records_after(self, seq, term):
+        """Return the changes after this one, or None if we can't.
+
+        That happens if the change is older than our log, or if we have a
+        different change with the same number.
+        """
+        last = self.engine
+        if (seq, term) == (last.last_seq, last.last_term):
+            return []
+        records = [r for r in self.log.read() if r["seq"] > self.snapshot_seq]
+        if (seq, term) == (self.snapshot_seq, self.snapshot_term):
+            return records
+        for i, record in enumerate(records):
+            if (seq, term) == (record["seq"], record["term"]):
+                return records[i + 1:]
+        return None
+
+    def install(self, engine):
+        """Replace everything in this shard."""
+        # the log belongs to the old data so it has to go first
+        self.log.clear()
+        self.store.save(engine)
+        self.load()
 
     def index_changes(self, docs):
         """Turn documents into changes, and check that they belong here."""

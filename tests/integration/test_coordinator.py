@@ -19,7 +19,7 @@ QUERIES = [
 
 
 class FailingClient(LocalShardClient):
-    fail_on = ("query_stats", "search", "index_document", "save", "health")
+    fail_on = ("query_stats", "search", "index_documents", "save", "health")
 
     def __getattribute__(self, name):
         if name in type(self).fail_on:

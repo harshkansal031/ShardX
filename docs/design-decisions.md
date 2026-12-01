@@ -243,7 +243,7 @@ a document that isn't in the top k of its own shard can't be in the overall top 
 - Saving blocks the shard, so searches can time out during a big save.
 - There is no login, so shards only listen on this computer.
 
-**Later:** Cache the global numbers to skip the first round. Add replicas.
+**Later:** Cache the global numbers to skip the first round.
 
 ## 9. Write-ahead log
 
@@ -275,3 +275,50 @@ which changes can be skipped.
 documents at once helps, because they share one sync.
 
 **Later:** Save snapshots in the background so they don't block the shard.
+
+## 10. Replication
+
+**Problem:** Keep the data available when a shard process stops, without losing
+changes that were confirmed.
+
+**Options:** Confirm a change right away and copy it later, or wait for the
+replica first. Switch to the replica automatically or by hand.
+
+**Choice:** Each shard has one primary and one replica. The primary writes a
+change to its log, applies it, sends it to the replica, and only confirms it when
+the replica has it on disk as well.
+
+- **Replica is down:** changes are refused, searching still works.
+- **Primary is down:** searching uses the replica, changes are refused until the
+  primary is back or the replica is promoted.
+- **Error while writing:** the change may or may not have happened. Trying again
+  is safe, because a change with a known sequence number is skipped.
+- **Replica was away:** it gets the changes it missed, or a full copy if they are
+  no longer in the log.
+- **Promotion** is done by hand. The new primary uses a higher term, and nodes
+  refuse changes from a lower term. An old primary that is still running can't
+  confirm anything anymore.
+- **Old primary comes back:** it can have changes that were never confirmed. The
+  sequence number and term of its last change show this, and it gets a full copy.
+- **Incomplete replica:** a replica that never got everything, or crashed during a
+  full copy, can't be searched or promoted.
+
+**Why:** Waiting for the replica means it is always safe to promote a synced one.
+The idea of using terms comes from Raft.
+
+**Guarantee:** A confirmed change is on two disks and survives losing one of them.
+`tests/failure/test_replication.py` checks this with random crashes, lost answers
+and promotions.
+
+**Trade-offs:**
+
+- Both copies must be running to make changes.
+- This is not consensus. There is no automatic leader election, and somebody has
+  to decide when to promote.
+- A search can see a change just before it is confirmed. An old primary that was
+  replaced but still runs can give old results if it is asked directly.
+- A full copy sends the whole shard in one request.
+- All processes run on one computer, so this protects against a process crash,
+  not against losing the computer.
+
+**Later:** Automatic failover with a consensus algorithm like Raft.

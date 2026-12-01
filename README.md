@@ -14,8 +14,9 @@ Working so far:
 - Saving and loading the index
 - Splitting documents over several shard processes and searching all of them
 - Recovering from a crash with a write-ahead log
+- A replica for every shard, with manual failover
 
-Not done yet: replicas, caching, the public API and benchmarks.
+Not done yet: caching, the public API and benchmarks.
 
 The full plan is in the [roadmap](ShardX_From_Scratch_Build_Roadmap.md), and
 notes on why things are done a certain way are in
@@ -58,7 +59,7 @@ for result in engine.search("engine NOT car"):
     print(result.doc_id, result.score)
 ```
 
-Start 3 shard processes and search them:
+Start 3 shards with replicas and search them:
 
 ```
 python examples/local_cluster.py
@@ -68,4 +69,10 @@ python examples/local_cluster.py
 
 ```
 python -m pytest
+```
+
+Some tests start real processes, so running them in parallel is faster:
+
+```
+python -m pytest -n 4
 ```

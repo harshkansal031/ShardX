@@ -1,10 +1,9 @@
-"""Starts 3 shards, adds some documents and searches them."""
+"""Starts 3 shards with replicas, adds some documents and searches them."""
 
 import asyncio
 import tempfile
 
 from shardx.core.document import Document
-from shardx.distributed.client import HttpShardClient
 from shardx.distributed.coordinator import Coordinator
 from shardx.distributed.local_cluster import LocalCluster
 
@@ -22,7 +21,7 @@ QUERIES = ["search engine", '"search engine" AND distributed',
 
 
 async def run(cluster):
-    coordinator = Coordinator([HttpShardClient(url) for url in cluster.urls])
+    coordinator = Coordinator(cluster.make_clients())
     for i, text in enumerate(TEXTS):
         await coordinator.index_document(Document(f"doc-{i}", text))
 
@@ -32,8 +31,13 @@ async def run(cluster):
         for result in response.results:
             print(f"  {result.score:.3f}  {result.doc_id}  {result.text}")
 
-    print("\nstopping shard 0")
+    print("\nstopping the primary of shard 0")
     cluster.kill_shard(0)
+    response = await coordinator.search("engine")
+    print(f"found {len(response.results)}, partial: {response.partial}")
+
+    print("stopping its replica too")
+    cluster.kill_shard(0, copy=1)
     response = await coordinator.search("engine")
     print(f"found {len(response.results)}, partial: {response.partial}")
     await coordinator.close()
@@ -41,5 +45,5 @@ async def run(cluster):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
-        with LocalCluster(folder) as cluster:
+        with LocalCluster(folder, replicas=True) as cluster:
             asyncio.run(run(cluster))
