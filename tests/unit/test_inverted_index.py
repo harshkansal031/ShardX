@@ -131,3 +131,17 @@ def test_random_changes_match_fresh_index():
             assert index.postings == fresh.postings
             assert index.doc_lengths == fresh.doc_lengths
             assert index.stats() == fresh.stats()
+
+        # the sorted terms must be updated when terms come and go
+        found = {key for key in docs if "a" in docs[key].split()}
+        assert index.docs_with_prefix("a") == found
+
+
+def test_prefix():
+    index = InvertedIndex()
+    for i, word in enumerate(["car", "card", "care", "cat", "dog", "ca"]):
+        index.add(Document(str(i), word))
+    assert index.docs_with_prefix("car") == {"0", "1", "2"}
+    assert index.docs_with_prefix("ca") == {"0", "1", "2", "3", "5"}
+    assert index.docs_with_prefix("z") == set()
+    assert index.docs_with_prefix("a") == set()

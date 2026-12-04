@@ -86,11 +86,14 @@ class SearchEngine:
         for term in terms:
             postings = self.index.get_postings(term)
             idf = self.bm25.idf(doc_count, stats["doc_freqs"].get(term, 0))
-            for doc_id, positions in postings.items():
-                if doc_id in scores:
+            # go through the smaller one, that helps when a common word is
+            # combined with a rare one
+            smaller, larger = sorted((postings, scores), key=len)
+            for doc_id in smaller:
+                if doc_id in larger:
                     length = self.index.doc_lengths[doc_id]
                     scores[doc_id] += self.bm25.score(
-                        len(positions), length, idf, average)
+                        len(postings[doc_id]), length, idf, average)
 
         # every document that matches a prefix gets the same extra score
         for prefix in prefixes:

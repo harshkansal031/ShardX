@@ -1,6 +1,6 @@
 import asyncio
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from shardx.core.analyzer import Analyzer
 from shardx.core.query_parser import parse_query
@@ -9,12 +9,15 @@ from shardx.distributed.merger import merge_results
 from shardx.distributed.registry import ShardRegistry
 from shardx.distributed.router import ShardRouter
 
+BATCH_SIZE = 500
+
 
 @dataclass
 class SearchResponse:
     results: list
     failed_shards: dict = field(default_factory=dict)  # shard id -> reason
     shard_times: dict = field(default_factory=dict)    # shard id -> seconds
+    cached: bool = False
 
     @property
     def partial(self):
@@ -35,12 +38,16 @@ def add_stats(all_stats):
 class Coordinator:
     """Sends each request to the right shards and combines the answers."""
 
-    def __init__(self, clients, timeout=2.0, save_timeout=60.0):
+    def __init__(self, clients, timeout=2.0, save_timeout=60.0,
+                 batch_timeout=30.0, cache=None):
         # clients must be in order of shard id
         self.clients = clients
         self.router = ShardRouter(len(clients))
         self.timeout = timeout
         self.save_timeout = save_timeout
+        self.batch_timeout = batch_timeout
+        self.cache = cache
+        self.generation = 0  # goes up when documents change
         self.registry = ShardRegistry()
         for shard_id, client in enumerate(clients):
             self.registry.register(shard_id, client.url)
@@ -83,9 +90,26 @@ class Coordinator:
             raise ValueError("k must be at least 1")
         # find mistakes in the query before bothering the shards. They parse
         # it again themselves because they know the stop words.
-        if parse_query(query, Analyzer()) is None:
+        node = parse_query(query, Analyzer())
+        if node is None:
             return SearchResponse([])
+        if self.cache is None:
+            return await self.search_shards(query, k, allow_partial)
 
+        # Using the parsed query means "Cat  dog" and "cat dog" are the same.
+        # After a change the generation is different, so old results are never
+        # found again. It has to be read before searching: if a document changes
+        # during the search, the result is saved under the old generation.
+        key = (repr(node), k, self.generation)
+        response = self.cache.get(key)
+        if response is not None:
+            return replace(response, results=list(response.results), cached=True)
+        response = await self.search_shards(query, k, allow_partial)
+        if not response.partial:
+            self.cache.put(key, response)
+        return response
+
+    async def search_shards(self, query, k, allow_partial):
         # round 1: get the numbers for scoring from every shard. If each shard
         # only used its own, the scores couldn't be compared.
         shard_ids = range(len(self.clients))
@@ -112,12 +136,44 @@ class Coordinator:
     # If one of these times out we can't know if the shard still did it.
     # Trying again is safe, doing them twice has the same result.
 
+    # Also when it fails the generation has to change, for the same reason.
+
     async def index_document(self, doc):
-        await self.call(self.router.route(doc.doc_id), "index_documents", [doc])
+        try:
+            await self.call(
+                self.router.route(doc.doc_id), "index_documents", [doc])
+        finally:
+            self.generation += 1
+
+    async def index_documents(self, docs):
+        """Add many documents, this is faster than one by one."""
+        groups = {}
+        for doc in docs:
+            groups.setdefault(self.router.route(doc.doc_id), []).append(doc)
+        errors = {}
+
+        async def send(shard_id, docs):
+            try:
+                for i in range(0, len(docs), BATCH_SIZE):
+                    await self.call(
+                        shard_id, "index_documents", docs[i:i + BATCH_SIZE],
+                        timeout=self.batch_timeout)
+            except ShardError as error:
+                errors[shard_id] = str(error)
+
+        try:
+            await asyncio.gather(*[send(*group) for group in groups.items()])
+        finally:
+            self.generation += 1
+        if errors:
+            raise ShardError(f"not all documents were added: {errors}")
 
     async def delete_document(self, doc_id):
-        return await self.call(
-            self.router.route(doc_id), "delete_document", doc_id)
+        try:
+            return await self.call(
+                self.router.route(doc_id), "delete_document", doc_id)
+        finally:
+            self.generation += 1
 
     async def get_document(self, doc_id):
         return await self.call(

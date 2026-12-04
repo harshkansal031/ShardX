@@ -322,3 +322,36 @@ and promotions.
   not against losing the computer.
 
 **Later:** Automatic failover with a consensus algorithm like Raft.
+
+## 11. Cache and optimizations
+
+**Problem:** Make common operations faster without changing the results.
+
+**Options for the cache:** Cache in every shard or in the coordinator, in memory or
+in Redis. Clear it after a change, or only let results expire.
+
+**Choice:** The coordinator keeps up to 1,000 results in memory. The key is the
+parsed query, `k` and a generation number that goes up after every change, so old
+results are never found again. Results also expire after 30 seconds. Partial
+results are not cached.
+
+Other optimizations:
+
+- **Prefix search** uses binary search in a sorted list of terms.
+- **Adding many documents** sends them in batches, which share one disk sync.
+- **Scoring** goes through the smaller of the matches and the term's documents.
+
+The measurements are in [benchmarks.md](benchmarks.md).
+
+**Why:** A cache in the coordinator avoids calling the shards at all. Redis would
+only help with more than one coordinator.
+
+**Trade-offs:**
+
+- Any change makes the whole cache useless, so it only helps when there are more
+  searches than changes.
+- Changes that don't go through this coordinator are not noticed, so results can
+  be up to 30 seconds old then. The same goes for a change that timed out but
+  still happened later.
+- The first prefix search after a new term is slower than before, because the
+  terms have to be sorted again.

@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-29 02:47",
+  "machine": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+    "cores": 16,
+    "python": "3.10.10"
+  },
+  "packages": {
+    "fastapi": "0.162.5",
+    "uvicorn": "0.54.0",
+    "httpx": "0.29.0"
+  },
+  "results": {
+    "documents": 10000,
+    "runs": 5,
+    "100 prefix searches": {
+      "before_ms": 134.916,
+      "after_ms": 10.233,
+      "times_faster": 13.2
+    },
+    "1 prefix search after a new term": {
+      "before_ms": 1.056,
+      "after_ms": 4.156,
+      "times_faster": 0.3
+    },
+    "index 500 documents, one by one or per 100": {
+      "before_ms": 852.221,
+      "after_ms": 85.233,
+      "times_faster": 10.0
+    },
+    "100 repeated queries on 3 shards, without or with cache": {
+      "before_ms": 298.884,
+      "after_ms": 1.736,
+      "times_faster": 172.2
+    }
+  }
+}

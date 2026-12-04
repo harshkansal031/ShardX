@@ -9,6 +9,7 @@ from shardx.core.query_parser import QueryError
 from shardx.distributed.client import LocalShardClient, ShardError
 from shardx.distributed.coordinator import Coordinator
 from shardx.distributed.shard import Shard
+from shardx.utils.cache import QueryCache
 
 WORDS = ["cat", "car", "dog", "door", "fish", "bird", "tree"]
 QUERIES = [
@@ -181,3 +182,77 @@ def test_health_finds_shards_in_wrong_order(shards):
     clients = [LocalShardClient(shards[i]) for i in (0, 2, 1)]
     statuses = asyncio.run(Coordinator(clients).check_health())
     assert statuses == {0: "up", 1: "down", 2: "down"}
+
+
+def test_batch_indexing(shards, coordinator):
+    engine = SearchEngine()
+    docs = [Document(f"doc-{i}", f"word{i % 3}") for i in range(1200)]
+    docs.append(Document("doc-0", "changed"))  # same id twice, the last wins
+    for doc in docs:
+        engine.update(doc)
+    asyncio.run(coordinator.index_documents(docs))
+    asyncio.run(coordinator.index_documents([]))
+    response = asyncio.run(coordinator.search("word0 changed", k=2000))
+    assert response.results == engine.search("word0 changed", k=2000)
+
+    coordinator.clients[1] = FailingClient(shards[1])
+    with pytest.raises(ShardError, match="not all"):
+        asyncio.run(coordinator.index_documents(docs))
+
+
+def test_cache(shards, coordinator):
+    coordinator.cache = QueryCache()
+
+    async def search(query, k=10):
+        response = await coordinator.search(query, k)
+        return [r.doc_id for r in response.results], response.cached
+
+    async def run():
+        await coordinator.index_document(Document("1", "cat"))
+        assert await search("cat") == (["1"], False)
+        assert await search("cat") == (["1"], True)
+        assert await search("  CAT ") == (["1"], True)
+        assert await search("cat", k=5) == (["1"], False)
+        assert await search('"cat dog"') == ([], False)
+        assert await search("cat dog") == (["1"], False)
+
+        # every kind of change
+        await coordinator.index_document(Document("2", "cat"))
+        assert await search("cat") == (["1", "2"], False)
+        await coordinator.delete_document("1")
+        assert await search("cat") == (["2"], False)
+        await coordinator.index_documents([Document("3", "cat")])
+        assert await search("cat") == (["2", "3"], False)
+
+        # changing the returned list must not change the cache
+        (await coordinator.search("cat")).results.clear()
+        assert await search("cat") == (["2", "3"], True)
+
+        # partial results are not kept
+        coordinator.clients[1] = FailingClient(shards[1])
+        for _ in range(2):
+            assert (await search("bird"))[1] is False
+    asyncio.run(run())
+
+
+def test_change_during_search_is_not_cached(coordinator):
+    coordinator.cache = QueryCache()
+
+    async def run():
+        await coordinator.index_document(Document("1", "cat"))
+        client = coordinator.clients[0]
+        real_search = client.search
+
+        async def search_then_change(*args):
+            results = await real_search(*args)
+            for i in range(2, 9):
+                await coordinator.index_document(Document(str(i), "cat"))
+            return results
+
+        client.search = search_then_change
+        await coordinator.search("cat")
+        client.search = real_search
+        response = await coordinator.search("cat")
+        assert not response.cached
+        assert len(response.results) == 8
+    asyncio.run(run())

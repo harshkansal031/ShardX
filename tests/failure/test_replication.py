@@ -232,6 +232,26 @@ def test_old_primary_that_is_still_running_is_blocked(pair):
     run(test)
 
 
+def test_records_after(pair):
+    async def test():
+        for i in range(1, 6):
+            await pair.main.index_documents([doc(i)])
+        shard = pair.main.shard
+        assert [r["seq"] for r in shard.records_after(2, 1)] == [3, 4, 5]
+        assert [r["seq"] for r in shard.records_after(0, 0)] == [1, 2, 3, 4, 5]
+        assert shard.records_after(5, 1) == []
+        # same number but made by another primary, so it's another change
+        assert shard.records_after(2, 7) is None
+        assert shard.records_after(5, 7) is None
+        assert shard.records_after(6, 1) is None
+        shard.save()
+        assert shard.records_after(2, 1) is None
+        await pair.main.index_documents([doc(6)])
+        assert [r["seq"] for r in shard.records_after(5, 1)] == [6]
+        assert shard.records_after(5, 7) is None
+    run(test)
+
+
 def test_incomplete_replica(pair, monkeypatch):
     async def test():
         # a new replica that never heard from the primary

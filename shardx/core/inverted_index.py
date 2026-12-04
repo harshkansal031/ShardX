@@ -1,3 +1,5 @@
+from bisect import bisect_left
+
 from shardx.core.analyzer import Analyzer
 
 
@@ -8,6 +10,7 @@ class InvertedIndex:
         self.doc_terms = {}    # doc_id -> list of its terms, used for deleting
         self.doc_lengths = {}  # doc_id -> number of tokens
         self.total_tokens = 0
+        self.sorted_terms = None  # made when a prefix search needs it
 
     def add(self, doc):
         if doc.doc_id in self.doc_lengths:
@@ -27,7 +30,10 @@ class InvertedIndex:
             positions.setdefault(term, []).append(position)
 
         for term in positions:
-            self.postings.setdefault(term, {})[doc_id] = positions[term]
+            if term not in self.postings:
+                self.postings[term] = {}
+                self.sorted_terms = None
+            self.postings[term][doc_id] = positions[term]
 
         self.doc_terms[doc_id] = list(positions)
         self.doc_lengths[doc_id] = len(tokens)
@@ -43,6 +49,7 @@ class InvertedIndex:
             # don't keep terms that no document uses anymore
             if not self.postings[term]:
                 del self.postings[term]
+                self.sorted_terms = None
 
         self.total_tokens -= self.doc_lengths.pop(doc_id)
         return True
@@ -64,10 +71,16 @@ class InvertedIndex:
 
     def docs_with_prefix(self, prefix):
         """Return ids of documents with a term that starts with prefix."""
+        if self.sorted_terms is None:
+            self.sorted_terms = sorted(self.postings)
+
+        # in a sorted list all terms with the same prefix are together
         result = set()
-        for term, docs in self.postings.items():
-            if term.startswith(prefix):
-                result.update(docs)
+        i = bisect_left(self.sorted_terms, prefix)
+        while (i < len(self.sorted_terms)
+                and self.sorted_terms[i].startswith(prefix)):
+            result.update(self.postings[self.sorted_terms[i]])
+            i += 1
         return result
 
     def stats(self):
