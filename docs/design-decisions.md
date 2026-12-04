@@ -355,3 +355,25 @@ only help with more than one coordinator.
   still happened later.
 - The first prefix search after a new term is slower than before, because the
   terms have to be sorted again.
+
+## 12. API
+
+**Problem:** Use the search engine from other programs and from a browser.
+
+**Options:** Run the shards inside the API process or as separate processes. For the
+page, use React or plain HTML.
+
+**Choice:** The API has one coordinator per index and starts the shards of that index
+as separate processes. Route handlers only check the request and call the
+coordinator. The page is one HTML file without a framework.
+
+**Why:** With separate processes a shard can crash without stopping the API. The page
+is so small that React would only add a build step.
+
+**Trade-offs:**
+
+- An index with 3 shards and replicas uses 6 processes.
+- Processes that stop are not restarted automatically, `repair` has to be called.
+- There is no login and no limit on the number of requests, so it shouldn't be
+  reachable from the internet.
+- An index can't be deleted through the API, to avoid accidents.

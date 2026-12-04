@@ -16,5 +16,8 @@ dev = ["pytest>=8", "pytest-xdist"]
 [tool.setuptools.packages.find]
 include = ["shardx*"]
 
+[tool.setuptools.package-data]
+"shardx.api" = ["index.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

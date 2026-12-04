@@ -44,6 +44,12 @@ class LocalCluster:
         self.ports = dict(zip(nodes, ports))
         self.load_config()
 
+    @classmethod
+    def open(cls, path):
+        """Open a cluster that was made before."""
+        config = json.loads((Path(path) / "cluster.json").read_bytes())
+        return cls(path, config["shard_count"], config["replicas"])
+
     def load_config(self):
         path = self.path / "cluster.json"
         if not path.exists():
@@ -123,6 +129,27 @@ class LocalCluster:
         process = self.processes.get((shard_id, copy))
         return process is not None and process.poll() is None
 
+    def status(self):
+        """Return what every process is doing."""
+        nodes = []
+        for shard_id, copy in self.ports:
+            is_primary = self.primaries[shard_id] == copy
+            node = {"shard": shard_id, "copy": copy,
+                    "role": "primary" if is_primary else "replica",
+                    "running": self.is_running(shard_id, copy)}
+            if node["running"]:
+                try:
+                    answer = httpx.get(self.url(shard_id, copy) + "/status",
+                                       trust_env=False).json()
+                    for name in ("term", "last_seq", "synced",
+                                 "replica_in_sync", "replica_lag"):
+                        if name in answer:
+                            node[name] = answer[name]
+                except httpx.HTTPError as error:
+                    node["error"] = repr(error)
+            nodes.append(node)
+        return nodes
+
     def repair(self):
         """Start every process that isn't running and return which ones."""
         stopped = [node for node in self.ports if not self.is_running(*node)]
@@ -154,8 +181,12 @@ class LocalCluster:
             response = httpx.post(
                 url + "/promote", trust_env=False,
                 json={"replica_url": self.url(shard_id, old)})
-            response.raise_for_status()
-        except httpx.HTTPError as error:
+            if response.status_code != 200:
+                raise ShardError(f"can't promote the replica: {response.text}")
+        except (httpx.HTTPError, ShardError) as error:
+            if self.primaries[shard_id] == new:
+                # stop it, so that repair starts it again as primary
+                self.kill_shard(shard_id, new)
             raise ShardError(f"can't promote the replica: {error!r}") from error
         self.start_shard(shard_id, old)
         self.wait_for_shard(shard_id, old)

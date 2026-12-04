@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShardX</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto;
+         padding: 0 1rem; color: #222; }
+  form { display: flex; gap: .5rem; margin: 1rem 0; flex-wrap: wrap; }
+  input, select, textarea, button { font: inherit; padding: .5rem;
+         border: 1px solid #999; border-radius: 4px; }
+  button { background: #1f5fa8; border-color: #1f5fa8; color: white; cursor: pointer; }
+  #query, #text { flex: 1; min-width: 200px; }
+  .result { border-top: 1px solid #ddd; padding: .75rem 0; }
+  .result p { margin: .25rem 0; overflow-wrap: anywhere; }
+  .small { color: #555; font-size: .9rem; }
+  #error { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>ShardX</h1>
+
+<form id="search-form">
+  <select id="index" aria-label="Index"></select>
+  <input id="query" aria-label="Search" placeholder='search engine, "exact phrase", cat NOT dog, pre*'>
+  <button>Search</button>
+</form>
+<p id="error" role="alert"></p>
+<p id="info" class="small" aria-live="polite"></p>
+<div id="results"></div>
+
+<details>
+  <summary>Add a document</summary>
+  <form id="document-form">
+    <input id="doc-id" aria-label="Document id" placeholder="id" required>
+    <input id="text" aria-label="Text" placeholder="text" required>
+    <button>Add</button>
+  </form>
+</details>
+<details>
+  <summary>Create an index</summary>
+  <form id="index-form">
+    <input id="name" aria-label="Index name" placeholder="name" required>
+    <button>Create</button>
+  </form>
+</details>
+<p id="stats" class="small"></p>
+
+<script>
+const find = id => document.getElementById(id);
+
+async function api(method, path, body) {
+  const response = await fetch(path, {
+    method,
+    headers: body ? {"Content-Type": "application/json"} : {},
+    body: body && JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "The request is not valid");
+  return data;
+}
+
+function indexPath() {
+  if (!find("index").value) throw new Error("Create an index first");
+  return "/indexes/" + find("index").value;
+}
+
+// always textContent and never innerHTML, documents can contain anything
+function addText(parent, tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  parent.append(element);
+}
+
+async function loadIndexes(selected) {
+  const {indexes} = await api("GET", "/indexes");
+  find("index").replaceChildren(...indexes.map(name => new Option(name, name)));
+  if (indexes.includes(selected)) find("index").value = selected;
+  await loadStats();
+}
+
+async function loadStats() {
+  find("stats").textContent = "";
+  if (!find("index").value) return;
+  const stats = await api("GET", indexPath() + "/stats");
+  find("stats").textContent = `${stats.doc_count} documents on ` +
+    `${Object.keys(stats.shards).length} shards, ` +
+    `${stats.average_doc_length.toFixed(1)} words on average`;
+}
+
+async function search() {
+  const data = await api("POST", indexPath() + "/search", {query: find("query").value});
+  find("info").textContent = `${data.results.length} results in ` +
+    `${data.took_ms.toFixed(1)} ms` + (data.cached ? " (from cache)" : "") +
+    (data.partial ? ". Some shards did not answer, results are missing." : "");
+  find("results").replaceChildren();
+  data.results.forEach((result, i) => {
+    const box = document.createElement("div");
+    box.className = "result";
+    addText(box, "strong", `${i + 1}. ${result.doc_id}`);
+    addText(box, "p", result.text);
+    const metadata = Object.keys(result.metadata).length
+      ? ", " + JSON.stringify(result.metadata) : "";
+    addText(box, "p", `score ${result.score.toFixed(3)}${metadata}`, "small");
+    find("results").append(box);
+  });
+}
+
+async function run(action) {
+  find("error").textContent = "";
+  try {
+    await action();
+  } catch (error) {
+    find("error").textContent = error.message;
+  }
+}
+
+function onSubmit(id, action) {
+  find(id).addEventListener("submit", event => {
+    event.preventDefault();
+    run(action);
+  });
+}
+
+onSubmit("search-form", search);
+onSubmit("document-form", async () => {
+  await api("PUT", indexPath() + "/documents/" + encodeURIComponent(find("doc-id").value),
+            {text: find("text").value});
+  find("document-form").reset();
+  await loadStats();
+});
+onSubmit("index-form", async () => {
+  const name = find("name").value;
+  await api("POST", "/indexes", {name});
+  find("index-form").reset();
+  await loadIndexes(name);
+});
+find("index").addEventListener("change", () => run(loadStats));
+
+// a link like /?index=books&q=cat opens a search directly
+const params = new URLSearchParams(location.search);
+run(async () => {
+  await loadIndexes(params.get("index"));
+  if (params.get("q")) {
+    find("query").value = params.get("q");
+    await search();
+  }
+});
+</script>
+</body>
+</html>

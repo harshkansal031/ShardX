@@ -185,6 +185,23 @@ class Coordinator:
         if errors:
             raise ShardError(f"some shards were not saved: {errors}")
 
+    async def get_stats(self):
+        """Return totals for the whole index, and the stats of each shard."""
+        shards, errors, _ = await self.call_many(
+            range(len(self.clients)), "get_stats")
+        if len(errors) == len(self.clients):
+            raise ShardError(f"no shard answered: {errors}")
+        doc_count = sum(stats["doc_count"] for stats in shards.values())
+        tokens = sum(stats["total_tokens"] for stats in shards.values())
+        # there is no total for terms, because shards can have the same terms
+        return {
+            "doc_count": doc_count,
+            "total_tokens": tokens,
+            "average_doc_length": tokens / doc_count if doc_count else 0,
+            "shards": dict(sorted(shards.items())),
+            "failed_shards": errors,
+        }
+
     async def check_health(self):
         """Ask every shard if it's working and return the statuses."""
         answers, _, _ = await self.call_many(
