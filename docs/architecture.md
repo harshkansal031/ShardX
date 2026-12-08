@@ -49,3 +49,18 @@ the replica and answers when the replica has it on disk too.
 searches all shards and merges the results. If a primary doesn't answer, its replica is used.
 
 The reasons for these choices are in [design-decisions.md](design-decisions.md).
+
+## API
+
+```
+browser or program -> API -> one Coordinator per index -> shard processes
+```
+
+| File | What it does |
+|---|---|
+| `api/routes.py` | The HTTP endpoints |
+| `api/schemas.py` | What requests have to look like |
+| `api/manager.py` | Creates and opens indexes |
+| `api/index.html` | The search page |
+| `utils/cache.py` | Remembers recent results |
+| `utils/metrics.py` | Counts requests and measures latency |

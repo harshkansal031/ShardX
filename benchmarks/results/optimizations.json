@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-29 02:47",
+  "date": "2026-12-29 02:50",
   "machine": {
     "os": "Windows-10-10.0.26300-SP0",
     "cpu": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
@@ -15,24 +15,24 @@
     "documents": 10000,
     "runs": 5,
     "100 prefix searches": {
-      "before_ms": 134.916,
-      "after_ms": 10.233,
-      "times_faster": 13.2
+      "before_ms": 176.292,
+      "after_ms": 11.35,
+      "times_faster": 15.5
     },
     "1 prefix search after a new term": {
-      "before_ms": 1.056,
-      "after_ms": 4.156,
+      "before_ms": 1.371,
+      "after_ms": 5.002,
       "times_faster": 0.3
     },
     "index 500 documents, one by one or per 100": {
-      "before_ms": 852.221,
-      "after_ms": 85.233,
-      "times_faster": 10.0
+      "before_ms": 1330.712,
+      "after_ms": 103.79,
+      "times_faster": 12.8
     },
     "100 repeated queries on 3 shards, without or with cache": {
-      "before_ms": 298.884,
-      "after_ms": 1.736,
-      "times_faster": 172.2
+      "before_ms": 322.529,
+      "after_ms": 1.72,
+      "times_faster": 187.5
     }
   }
 }

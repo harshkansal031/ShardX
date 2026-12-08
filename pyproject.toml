@@ -8,10 +8,16 @@ version = "0.1.0"
 description = "A distributed full-text search engine built from scratch"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["fastapi", "uvicorn", "httpx"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    # httpx looks for this on every request, which is very slow if it's missing
+    "sniffio",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-xdist"]
+dev = ["pytest>=8", "pytest-xdist", "psutil"]
 
 [tool.setuptools.packages.find]
 include = ["shardx*"]

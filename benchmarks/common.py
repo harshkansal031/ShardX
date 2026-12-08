@@ -67,11 +67,12 @@ def save_results(name, results):
             "python": platform.python_version(),
         },
         "packages": {name: version(name)
-                     for name in ("fastapi", "uvicorn", "httpx")},
+                     for name in ("fastapi", "uvicorn", "httpx", "sniffio")},
         "results": results,
     }
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f"{name}.json"
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8",
+                    newline="\n")
     print(json.dumps(results, indent=2))
     print(f"saved to {path}")

@@ -1,0 +1,154 @@
+{
+  "date": "2026-12-29 03:00",
+  "machine": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+    "cores": 16,
+    "python": "3.10.10"
+  },
+  "packages": {
+    "fastapi": "0.162.5",
+    "uvicorn": "0.54.0",
+    "httpx": "0.29.0",
+    "sniffio": "1.3.1"
+  },
+  "results": {
+    "documents": 20000,
+    "queries": 120,
+    "runs": 3,
+    "one process without HTTP": {
+      "p50_ms": 1.434,
+      "p95_ms": 21.723,
+      "p99_ms": 27.331
+    },
+    "1 shards": {
+      "1 clients": {
+        "queries_per_second": 108.8,
+        "p50_ms": 4.626,
+        "p95_ms": 25.414,
+        "p99_ms": 30.197,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "4 clients": {
+        "queries_per_second": 130.1,
+        "p50_ms": 28.458,
+        "p95_ms": 63.45,
+        "p99_ms": 69.507,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "16 clients": {
+        "queries_per_second": 131.1,
+        "p50_ms": 110.327,
+        "p95_ms": 201.024,
+        "p99_ms": 234.094,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      }
+    },
+    "3 shards": {
+      "1 clients": {
+        "queries_per_second": 144.4,
+        "p50_ms": 5.544,
+        "p95_ms": 12.521,
+        "p99_ms": 13.9,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "4 clients": {
+        "queries_per_second": 176.6,
+        "p50_ms": 21.223,
+        "p95_ms": 32.612,
+        "p99_ms": 37.761,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "16 clients": {
+        "queries_per_second": 122.2,
+        "p50_ms": 122.554,
+        "p95_ms": 195.696,
+        "p99_ms": 239.787,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "1 client, shards one by one": {
+        "queries_per_second": 66.9,
+        "p50_ms": 10.804,
+        "p95_ms": 30.021,
+        "p99_ms": 34.308,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "cold cache": {
+        "queries_per_second": 145.7,
+        "p50_ms": 5.503,
+        "p95_ms": 11.5,
+        "p99_ms": 13.357,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "warm cache": {
+        "queries_per_second": 95625.2,
+        "p50_ms": 0.011,
+        "p95_ms": 0.014,
+        "p99_ms": 0.02,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      }
+    },
+    "6 shards": {
+      "1 clients": {
+        "queries_per_second": 105.6,
+        "p50_ms": 8.783,
+        "p95_ms": 12.322,
+        "p99_ms": 13.103,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "4 clients": {
+        "queries_per_second": 105.2,
+        "p50_ms": 37.151,
+        "p95_ms": 46.622,
+        "p99_ms": 177.069,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "16 clients": {
+        "queries_per_second": 71.9,
+        "p50_ms": 210.801,
+        "p95_ms": 308.171,
+        "p99_ms": 383.079,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      }
+    },
+    "failures": {
+      "all running": {
+        "queries_per_second": 139.6,
+        "p50_ms": 5.691,
+        "p95_ms": 12.793,
+        "p99_ms": 14.637,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "one primary stopped": {
+        "queries_per_second": 139.6,
+        "p50_ms": 5.818,
+        "p95_ms": 12.3,
+        "p99_ms": 14.539,
+        "error_rate": 0.0,
+        "partial_rate": 0.0
+      },
+      "primary and replica stopped": {
+        "queries_per_second": 0.6,
+        "p50_ms": 1816.639,
+        "p95_ms": 1846.338,
+        "p99_ms": 1846.338,
+        "error_rate": 0.0,
+        "partial_rate": 1.0
+      },
+      "seconds_until_complete_after_repair": 2.09
+    }
+  }
+}

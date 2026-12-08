@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-29 02:52",
+  "machine": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+    "cores": 16,
+    "python": "3.10.10"
+  },
+  "packages": {
+    "fastapi": "0.162.5",
+    "uvicorn": "0.54.0",
+    "httpx": "0.29.0"
+  },
+  "results": {
+    "queries_per_type": 100,
+    "runs": 3,
+    "sizes": {
+      "1000 documents": {
+        "rare word": {
+          "p50_ms": 0.016,
+          "p95_ms": 0.026,
+          "p99_ms": 0.054
+        },
+        "common word": {
+          "p50_ms": 0.463,
+          "p95_ms": 0.818,
+          "p99_ms": 0.923
+        },
+        "common OR common": {
+          "p50_ms": 0.852,
+          "p95_ms": 1.26,
+          "p99_ms": 1.463
+        },
+        "common AND rare": {
+          "p50_ms": 0.036,
+          "p95_ms": 0.047,
+          "p99_ms": 0.075
+        },
+        "common NOT common": {
+          "p50_ms": 0.265,
+          "p95_ms": 0.561,
+          "p99_ms": 0.616
+        },
+        "phrase of common words": {
+          "p50_ms": 0.438,
+          "p95_ms": 0.911,
+          "p99_ms": 1.796
+        },
+        "prefix": {
+          "p50_ms": 0.047,
+          "p95_ms": 0.168,
+          "p99_ms": 0.196
+        }
+      },
+      "5000 documents": {
+        "rare word": {
+          "p50_ms": 0.024,
+          "p95_ms": 0.053,
+          "p99_ms": 0.102
+        },
+        "common word": {
+          "p50_ms": 2.36,
+          "p95_ms": 4.25,
+          "p99_ms": 5.557
+        },
+        "common OR common": {
+          "p50_ms": 4.389,
+          "p95_ms": 6.523,
+          "p99_ms": 7.158
+        },
+        "common AND rare": {
+          "p50_ms": 0.088,
+          "p95_ms": 0.135,
+          "p99_ms": 0.162
+        },
+        "common NOT common": {
+          "p50_ms": 1.246,
+          "p95_ms": 2.976,
+          "p99_ms": 3.559
+        },
+        "phrase of common words": {
+          "p50_ms": 2.003,
+          "p95_ms": 4.51,
+          "p99_ms": 9.356
+        },
+        "prefix": {
+          "p50_ms": 0.127,
+          "p95_ms": 0.574,
+          "p99_ms": 0.694
+        }
+      },
+      "20000 documents": {
+        "rare word": {
+          "p50_ms": 0.042,
+          "p95_ms": 0.084,
+          "p99_ms": 0.112
+        },
+        "common word": {
+          "p50_ms": 10.652,
+          "p95_ms": 20.8,
+          "p99_ms": 22.323
+        },
+        "common OR common": {
+          "p50_ms": 20.605,
+          "p95_ms": 30.929,
+          "p99_ms": 34.827
+        },
+        "common AND rare": {
+          "p50_ms": 0.314,
+          "p95_ms": 0.917,
+          "p99_ms": 1.191
+        },
+        "common NOT common": {
+          "p50_ms": 5.539,
+          "p95_ms": 13.34,
+          "p99_ms": 15.235
+        },
+        "phrase of common words": {
+          "p50_ms": 8.663,
+          "p95_ms": 19.838,
+          "p99_ms": 39.193
+        },
+        "prefix": {
+          "p50_ms": 0.399,
+          "p95_ms": 2.222,
+          "p99_ms": 2.867
+        }
+      }
+    }
+  }
+}

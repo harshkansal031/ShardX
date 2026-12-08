@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-29 02:51",
+  "machine": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+    "cores": 16,
+    "python": "3.10.10"
+  },
+  "packages": {
+    "fastapi": "0.162.5",
+    "uvicorn": "0.54.0",
+    "httpx": "0.29.0"
+  },
+  "results": {
+    "runs": 3,
+    "sizes": [
+      {
+        "documents": 1000,
+        "text_mb": 0.37,
+        "in_memory_docs_per_second": 7680,
+        "with_log_docs_per_second": 7119,
+        "memory_mb": 13.7,
+        "disk_mb": 1.7,
+        "save_seconds": 0.049,
+        "recover_from_log_seconds": 0.173,
+        "recover_from_snapshot_seconds": 0.059
+      },
+      {
+        "documents": 5000,
+        "text_mb": 1.84,
+        "in_memory_docs_per_second": 6028,
+        "with_log_docs_per_second": 5576,
+        "memory_mb": 68.9,
+        "disk_mb": 8.2,
+        "save_seconds": 0.165,
+        "recover_from_log_seconds": 0.909,
+        "recover_from_snapshot_seconds": 0.46
+      },
+      {
+        "documents": 20000,
+        "text_mb": 7.34,
+        "in_memory_docs_per_second": 7068,
+        "with_log_docs_per_second": 6468,
+        "memory_mb": 274.3,
+        "disk_mb": 32.8,
+        "save_seconds": 0.858,
+        "recover_from_log_seconds": 3.204,
+        "recover_from_snapshot_seconds": 1.386
+      }
+    ]
+  }
+}
